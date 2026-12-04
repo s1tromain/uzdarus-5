@@ -47,17 +47,47 @@
     }
 
     /* The platform's normalisation. Case, ё/е, punctuation and whitespace are
-       ignored; everything else must match. Shared by every course, so an answer
+       ignored, and so is how the device typed the same character (a
+       presentation selector after "✔", a smart apostrophe, a stress mark);
+       everything else must match. Shared by every course, so an answer
        accepted in one is accepted identically in another. */
+    var LOCAL_RULE = {
+        invisible: /[\u00AD\u034F\u180E\u200B-\u200F\u202A-\u202E\u2060-\u2064\u2066-\u206F\uFE00-\uFE0F\uFEFF]|\uDB40[\uDD00-\uDDEF]/g,
+        apostrophes: /[\u2018\u2019\u201A\u201B\u02B9\u02BB\u02BC\u0060\u00B4\u2032]/g,
+        quotes: /[\u201C\u201D\u201E\u201F\u2033\u02BA\u2039\u203A]/g,
+        dashes: /[\u2010\u2011\u2012\u2015\u2212]/g,
+        stress: /([\u0400-\u04FF])[\u0300\u0301]+/g,
+        punct: /[.,!?;:()"'\u00ab\u00bb\u2014\u2013\-]/g,
+        check: /^(?:[\u2713\u2714\u2705\u2611\u221A]|\uD83D[\uDDF8\uDDF9])$/
+    };
     function norm(v) {
         /* The platform normaliser — one implementation, in shared-normalizer.js.
            A local fallback keeps this module usable on its own, and it is the
-           same rule, not a second opinion. */
+           same rule, not a second opinion (verify_answer_checkmarks.cjs runs
+           both over the same cases and fails if they ever disagree). */
         if (global.UzNormalize) return global.UzNormalize(v);
-        return String(v == null ? '' : v).toLowerCase().replace(/\u0451/g, '\u0435')
-            .replace(/[.,!?;:()"'\u00ab\u00bb\u2014\u2013\-]/g, ' ')
+        var s = String(v == null ? '' : v).replace(LOCAL_RULE.invisible, '')
+            .replace(LOCAL_RULE.apostrophes, "'").replace(LOCAL_RULE.quotes, '"')
+            .replace(LOCAL_RULE.dashes, '-');
+        if (typeof s.normalize === 'function') {
+            try { s = s.normalize('NFD').replace(LOCAL_RULE.stress, '$1').normalize('NFKC'); }
+            catch (e) { /* keep s */ }
+        }
+        return s.toLowerCase().replace(/\u0451/g, '\u0435')
+            .replace(LOCAL_RULE.punct, ' ')
             .replace(/\s+/g, ' ').trim();
     }
+
+    /** One check mark (✓ ✔ ✅ ☑ √ 🗸 🗹, any presentation) and nothing else. */
+    function isCheckValue(v) {
+        if (global.UzNormalize && typeof global.UzNormalize.isCheckmark === 'function') {
+            return global.UzNormalize.isCheckmark(v);
+        }
+        return LOCAL_RULE.check.test(norm(v));
+    }
+
+    /* What the "✓ Верно" button writes: the canonical mark of the key. */
+    var CHECK = '\u2713';
 
     function escHtml(s) {
         return String(s == null ? '' : s)
@@ -129,6 +159,35 @@
             '.b2h-input:focus{outline:none;border-color:var(--b2-accent);background:#fcfcff;',
             'box-shadow:0 0 0 4px rgba(108,99,255,.12)}',
             '.b2h-hint{margin-top:9px;font-size:.86rem;color:var(--b2-dim);font-style:italic}',
+
+            /* ---- "✓ Верно" — one tap for "the sentence is correct" ----
+               A mark-or-correct exercise asks for "✓" or a correction. Not
+               every phone keyboard has a check mark, and the ones that do type
+               several different characters, so the mark is a button. It is a
+               toggle over the SAME text field: the field stays the single
+               source of the answer, which is why the two can never disagree.
+               The button wraps above the field when the row is too narrow for
+               both (every phone width), and then spans the row. */
+            '.b2h-verdict{display:flex;flex-wrap:wrap;gap:10px;align-items:stretch}',
+            '.b2h-verdict .b2h-input{flex:999 1 220px;width:auto;min-width:0}',
+            '.b2h-verdict-btn{flex:1 0 auto;display:inline-flex;align-items:center;justify-content:center;',
+            'gap:9px;min-height:48px;min-width:44px;padding:10px 18px;font-family:inherit;font-size:1rem;',
+            'font-weight:700;cursor:pointer;border-radius:12px;border:2px solid var(--b2-line,#e4e7f2);',
+            'background:#fff;color:#3c4260;touch-action:manipulation;-webkit-tap-highlight-color:transparent;',
+            'transition:border-color .18s,background .18s,box-shadow .18s,color .18s}',
+            '.b2h-verdict-ico{flex:none;width:26px;height:26px;border-radius:8px;background:#F0F1F8;',
+            'color:#7d84a6;font-weight:900;display:inline-flex;align-items:center;justify-content:center;',
+            'transition:background .18s,color .18s}',
+            '@media(hover:hover){.b2h-verdict-btn:hover{border-color:var(--b2-accent,#6C63FF);background:#FAFAFF}}',
+            '.b2h-verdict-btn:focus-visible{outline:none;border-color:var(--b2-accent,#6C63FF);',
+            'box-shadow:0 0 0 4px rgba(108,99,255,.18)}',
+            '.b2h-verdict-btn[aria-pressed="true"]{border-color:var(--b2-accent,#6C63FF);',
+            'color:var(--b2-primary,#3B3F8F);background:linear-gradient(135deg,#EEF0FF,#E6E9FF);',
+            'box-shadow:0 4px 16px rgba(108,99,255,.22)}',
+            '.b2h-verdict-btn[aria-pressed="true"] .b2h-verdict-ico{background:var(--b2-accent,#6C63FF);color:#fff}',
+            '.b2h-input.is-verdict{font-weight:800;color:var(--b2-primary,#3B3F8F)}',
+            '.b2h-verdict-tip{margin-top:10px;font-size:.93rem;line-height:1.6;color:#4A5468}',
+            '.b2h-verdict-tip b{color:var(--b2-primary,#3B3F8F);white-space:nowrap}',
 
             /* ---- options ---- */
             '.b2h-opts{display:flex;gap:10px;flex-wrap:wrap}',
@@ -530,6 +589,15 @@
            questions with no idea what the exercise was. If the material named
            the exercise, the learner sees the name. */
         var hasHeader = g.title || g.howTo || showTask;
+        /* A mark-or-correct exercise says once how the button works. Without
+           this line the material's own instruction — "write ✓" — is the only
+           guidance, and the phone the learner holds may not have that key. */
+        var verdict = isVerdictGroup(g);
+        var verdictTip = verdict
+            ? '<div class="b2h-verdict-tip">Gap to‘g‘ri bo‘lsa — <b>&#10003; Верно</b> ' +
+              'tugmasini bosing. Xato bo‘lsa — to‘g‘ri javobni katakchaga yozing.</div>'
+            : '';
+        if (verdictTip && !hasHeader) html += '<div class="b2h-howto">' + verdictTip + '</div>';
         if (hasHeader) {
             var lines = g.howTo ? (Array.isArray(g.howTo) ? g.howTo : [g.howTo]) : [];
             /* WHAT THE LEARNER IS ACTUALLY BEING ASKED TO DO.
@@ -558,6 +626,7 @@
                         ? '<div class="b2h-howto-h">Как выполнять</div>' +
                           lines.map(function (t) { return '<p>' + escHtml(t) + '</p>'; }).join('')
                         : '') +
+                    verdictTip +
                     '</div>';
         }
 
@@ -618,6 +687,16 @@
                 cell = '<input type="text" class="b2h-input" data-b2h-input="' + escAttr(key) + '" ' +
                        'placeholder="' + escAttr(item.placeholder || 'Javobingizni yozing...') + '" ' +
                        'autocomplete="off" spellcheck="false">';
+                /* EVERY item of a mark-or-correct exercise gets the button, the
+                   wrong sentences included: a button only on the correct ones
+                   would be the answer key. */
+                if (verdict && !isOpenItem(item)) {
+                    cell = '<div class="b2h-verdict">' +
+                           '<button type="button" class="b2h-verdict-btn" data-b2h-verdict="' +
+                           escAttr(key) + '" aria-pressed="false">' +
+                           '<span class="b2h-verdict-ico" aria-hidden="true">&#10003;</span>' +
+                           '<span>Верно</span></button>' + cell + '</div>';
+                }
                 if (item.hint) cell += '<div class="b2h-hint">' + escHtml(item.hint) + '</div>';
             }
             html += '<div class="b2h-item" data-b2h-item="' + escAttr(key) + '">' +
@@ -648,11 +727,71 @@
         if (card) card.classList.toggle('is-filled', !!filled);
     }
 
+    /* ------------------------------------------------ "✓ Верно" button */
+
+    /**
+     * A mark-or-correct exercise: "write ✓ if the sentence is correct,
+     * otherwise write the correction". Recognised by DATA — some accepted
+     * answer in the group is a check mark — never by course or lesson, so a
+     * future exercise of the same kind gets the button with no code change.
+     * `verdict: false` on a group switches it off.
+     */
+    function isVerdictGroup(g) {
+        if (!g || g.type === 'choice' || g.type === 'builder' || g.verdict === false) return false;
+        return (g.items || []).some(function (it) {
+            if (!it || isOpenItem(it)) return false;
+            var a = Array.isArray(it.answer) ? it.answer : [it.answer];
+            return a.some(function (x) { return isCheckValue(x); });
+        });
+    }
+
+    function inputFor(root, key) {
+        return root.querySelector('[data-b2h-input="' + key + '"]');
+    }
+
+    /** The button shows what the field holds — nothing is stored twice. */
+    function syncVerdict(root, key) {
+        var btn = root.querySelector('[data-b2h-verdict="' + key + '"]');
+        var inp = inputFor(root, key);
+        if (!btn || !inp) return;
+        var on = isCheckValue(inp.value);
+        btn.setAttribute('aria-pressed', on ? 'true' : 'false');
+        inp.classList.toggle('is-verdict', on);
+    }
+
+    /**
+     * Press: the field becomes "✓", and whatever correction was typed there is
+     * kept aside. Press again: the mark goes and that correction comes back.
+     * One field, one answer — "correct" and a correction cannot coexist.
+     */
+    function toggleVerdict(root, key) {
+        var inp = inputFor(root, key);
+        if (!inp || inp.disabled || inp.readOnly) return;
+        if (isCheckValue(inp.value)) {
+            inp.value = inp.getAttribute('data-b2h-stash') || '';
+            inp.removeAttribute('data-b2h-stash');
+        } else {
+            if (inp.value.trim() !== '') inp.setAttribute('data-b2h-stash', inp.value);
+            else inp.removeAttribute('data-b2h-stash');
+            inp.value = CHECK;
+        }
+        syncVerdict(root, key);
+        markFilled(root, key, inp.value.trim() !== '');
+    }
+
     /** One delegated listener pair for the whole step, not one per widget. */
     function bindGroup(root) {
         if (builder()) builder().bind(root);
 
         root.addEventListener('click', function (e) {
+            /* The session's autosave listens for clicks too and reads the
+               field a macrotask later, so the new answer is saved with no
+               synthetic event. */
+            var vb = e.target && e.target.closest ? e.target.closest('.b2h-verdict-btn') : null;
+            if (vb && root.contains(vb)) {
+                toggleVerdict(root, vb.getAttribute('data-b2h-verdict'));
+                return;
+            }
             var btn = e.target && e.target.closest ? e.target.closest('.b2h-opt') : null;
             if (!btn || !root.contains(btn)) return;
             var row = btn.closest('.b2h-opts');
@@ -666,7 +805,11 @@
         root.addEventListener('input', function (e) {
             var inp = e.target && e.target.closest ? e.target.closest('.b2h-input') : null;
             if (!inp) return;
-            markFilled(root, inp.getAttribute('data-b2h-input'), inp.value.trim() !== '');
+            var key = inp.getAttribute('data-b2h-input');
+            /* Typing is the newest answer: nothing set aside survives it. */
+            inp.removeAttribute('data-b2h-stash');
+            syncVerdict(root, key);
+            markFilled(root, key, inp.value.trim() !== '');
         });
     }
 
@@ -700,6 +843,8 @@
         var inp = root.querySelector('[data-b2h-input="' + key + '"]');
         if (inp) {
             inp.value = (value == null ? '' : value);
+            inp.removeAttribute('data-b2h-stash');
+            syncVerdict(root, key);
             markFilled(root, key, inp.value.trim() !== '');
         }
     }
@@ -731,7 +876,17 @@
             return nv.split(/\s+/).filter(Boolean).length >= OPEN_ANSWER_MIN_WORDS;
         }
         var expected = Array.isArray(item.answer) ? item.answer : [item.answer];
-        return expected.some(function (e) { return norm(e) === nv; });
+        /* ONE comparison for the platform — shared-normalizer.js — including
+           its check-mark rule: where an accepted answer is a check mark, every
+           check mark a phone can type is that answer; anywhere else a check
+           mark is plain text. The fallback is the same rule, not a variant. */
+        if (global.UzNormalize && typeof global.UzNormalize.matchAny === 'function') {
+            return global.UzNormalize.matchAny(value, expected);
+        }
+        var givenIsCheck = isCheckValue(value);
+        return expected.some(function (e) {
+            return givenIsCheck ? isCheckValue(e) : norm(e) === nv;
+        });
     }
 
 
@@ -1013,6 +1168,8 @@
         readAnswer: readAnswer,
         writeAnswer: writeAnswer,
         matchItem: matchItem,
+        isVerdictGroup: isVerdictGroup,
+        isCheckmark: isCheckValue,
         afterCheck: afterCheck,
         renderResults: renderResults,
         renderComingSoon: renderComingSoon,

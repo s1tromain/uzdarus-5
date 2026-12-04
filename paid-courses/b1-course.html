@@ -7194,10 +7194,10 @@
                                 { q: "Мы остались дома, поэтому шёл дождь.", answer: ["Мы остались дома, потому что шёл дождь"] },
                                 { q: "Она заболела и не пришёл на работу.", answer: ["Она заболела и не пришла на работу"] },
                                 { q: "Если вы потеряли паспорт, обратитесь в полиция.", answer: ["Если вы потеряли паспорт, обратитесь в полицию"] },
-                                { q: "Я опоздал, потому что была авария.", answer: ["Верно", "Correct", "Rost", "To'g'ri", "Togri", "Tog'ri"] },
+                                { q: "Я опоздал, потому что была авария.", answer: ["Верно", "✓", "✔", "Correct", "Rost", "To'g'ri", "Togri", "Tog'ri"] },
                                 { q: "Мы вызвали скорую помощь, поэтому ребёнку стало плохо.", answer: ["Мы вызвали скорую помощь, потому что ребёнку стало плохо"] },
                                 { q: "Машина сломалась, потому что мы опоздали.", answer: ["Машина сломалась, поэтому мы опоздали"] },
-                                { q: "Если вы заблудились, спросите дорогу.", answer: ["Верно", "Correct", "Rost", "To'g'ri", "Togri", "Tog'ri"] },
+                                { q: "Если вы заблудились, спросите дорогу.", answer: ["Верно", "✓", "✔", "Correct", "Rost", "To'g'ri", "Togri", "Tog'ri"] },
                                 { q: "Он потеряла документы вчера.", answer: ["Он потерял документы вчера"] }
                                 ]
                             },
@@ -7639,6 +7639,7 @@
             courseData.topics.forEach(topic => {
                 const topicBtn = document.createElement('div');
                 topicBtn.className = 'topic-btn';
+                topicBtn.setAttribute('data-topic-id', topic.id); /* course-nav.js finds a card by it */
 
                 /* A CARD, NOT A BUTTON. This element used to be a <button>, and
                    the "Lug'atni o'rganish" control inside it is also a <button>
@@ -7859,11 +7860,13 @@
             lessonContent.querySelector('.lesson-title').textContent = topic.id + '. ' + topic.title;
             quizSection.innerHTML = '';
             renderTopicRoute(topic);
+            if (window.UzCourseNav) window.UzCourseNav.topicOpened(topic.id, topic.title);
         }
 
         /* The exercises render only when the learner picks that stage. */
         function startTopicExercises(topicId) {
             if (topicId !== currentTopicId) return;
+            if (window.UzCourseNav) window.UzCourseNav.exercisesOpened(topicId);
             loadQuiz(topicId);
             var anchor = document.getElementById('quizSection');
             if (anchor && anchor.scrollIntoView) {
@@ -8891,6 +8894,8 @@
         }
 
         function t1Match(userValue, expected) {
+            /* the platform rule, check marks included (shared-normalizer.js) */
+            if (window.UzNormalize && window.UzNormalize.matchAny) return window.UzNormalize.matchAny(userValue, expected);
             var nu = t1Norm(userValue);
             if (!nu) return false;
             if (Array.isArray(expected)) {
@@ -10320,13 +10325,20 @@
     <!-- Global navigation: universal Orqaga + contextual return (navigation only) -->
     <script>
     window.UZN_NAV = {
+        course: "B1",
         back: "../my.cabinet/dashboard.html",
+        home: "../my.cabinet/dashboard.html",
+        bar: true,
+        grammarPage: "grammar-b1b2.html",
+        vocabPage: "b1-vocabulary.html",
         buttons: [
             { label: "Mavzular", icon: "📚", href: "#topics" },
             { label: "Shaxsiy kabinet", icon: "🏠", href: "../my.cabinet/dashboard.html" }
         ]
     };
     </script>
+    <!-- where the learner is in the course: ?topic=N, the pager, «Orqaga» -->
+    <script defer src="../course-nav.js"></script>
     <script defer src="../global-nav.js"></script>
     </body>
 

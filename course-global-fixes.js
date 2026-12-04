@@ -58,8 +58,16 @@
     function isCorrect(userValue, expected) {
         var nu = normalize(userValue);
         if (!nu) return false;
-        if (Array.isArray(expected)) return expected.some(function (e) { return normalize(e) === nu; });
-        return normalize(expected) === nu;
+        var list = Array.isArray(expected) ? expected : [expected];
+        if (list.some(function (e) { return normalize(e) === nu; })) return true;
+        /* WIDENED, NEVER NARROWED. Everything this checker accepted before
+           it still accepts; on top of that it accepts what the platform rule
+           (shared-normalizer.js) accepts — the same answer as typed by
+           another keyboard: "✔️" where the key has "✓", a smart apostrophe,
+           an invisible selector or zero-width space. Without this, a legacy
+           exercise could reject an answer the shared engine grades correct. */
+        var N = typeof window !== 'undefined' ? window.UzNormalize : null;
+        return !!(N && typeof N.matchAny === 'function' && N.matchAny(userValue, list));
     }
 
     function expectedDisplay(expected) {

@@ -380,10 +380,7 @@
                                     && String(canonical).trim() !== '' ? canonical : null,
                                 open: open,
                                 deterministic: deterministic,
-                                correct: deterministic
-                                    ? (Array.isArray(expected) ? expected : [expected])
-                                        .some(function (e) { return norm(e) === norm(given); })
-                                    : null
+                                correct: deterministic ? sameAnswer(expected, given) : null
                             };
                         })
                     };
@@ -451,10 +448,19 @@
         var SYNC_PENDING = 'Mashqlar bajarildi, ammo natija serverga yozilmadi.\nKeyingi mavzu ochilishi uchun qayta urinib ko‘ring.';
         var LEGACY_DONE = 'Ushbu mavzu avval yakunlangan.';
 
-        /* the same tolerant comparison the platform uses for display */
+        /* the v1 rule, kept only for a page that loaded without the normaliser */
         function norm(v) {
             return String(v == null ? '' : v).toLowerCase().replace(/ё/g, 'е')
                 .replace(/[.,!?;:()"'«»—–-]/g, ' ').replace(/\s+/g, ' ').trim();
+        }
+
+        /* THE SCORER'S OWN COMPARISON — see b1-host.js: the review must never
+           call an answer wrong that the scorer accepted. */
+        function sameAnswer(expected, given) {
+            var list = Array.isArray(expected) ? expected : [expected];
+            var N = global.UzNormalize;
+            if (N && typeof N.matchAny === 'function') return N.matchAny(given, list);
+            return list.some(function (e) { return norm(e) === norm(given); });
         }
 
 
@@ -490,7 +496,7 @@
         function store() {
             return {
                 get: function (k) { try { return global.localStorage.getItem(k); } catch (e) { return null; } },
-                set: function (k, v) { try { global.localStorage.setItem(k, v); } catch (e) {} },
+                set: function (k, v) { try { global.localStorage.setItem(k, v); return true; } catch (e) { return false; } },
                 remove: function (k) { try { global.localStorage.remove ? global.localStorage.removeItem(k) : global.localStorage.removeItem(k); } catch (e) {} }
             };
         }
@@ -523,7 +529,10 @@
                              answers: d.answers || {}, checked: d.checked || {} };
                 },
                 save: function (state) {
-                    st.set(key, JSON.stringify({
+                    /* true: the draft is on this device; false: the browser
+                       refused it. The session reports exactly that. */
+                    try {
+                        return st.set(key, JSON.stringify({
                         v: (state && state.v) || 1,
                         fingerprint: fp,
                         course: COURSE,
@@ -532,7 +541,8 @@
                         answers: (state && state.answers) || {},
                         checked: (state && state.checked) || {},
                         updatedAt: Date.now()
-                    }));
+                        })) !== false;
+                    } catch (e) { return false; }
                 },
                 clear: function () { st.remove(key); }
             };

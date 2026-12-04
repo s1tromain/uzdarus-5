@@ -24,6 +24,8 @@
     <script type="module" src="paid-platform.js"></script>
     <link rel="stylesheet" href="../course-global-fixes.css">
     <script defer src="../b2-topics.js"></script>
+    <!-- the one answer normaliser every course grades with -->
+    <script src="../shared-normalizer.js"></script>
     <script defer src="../exercise-session.js"></script>
     <link rel="stylesheet" href="../learning-route.css">
     <!-- ONE topic overview for A1, A2, B1, B2 and all four demos. -->
@@ -1843,6 +1845,7 @@
                 
                 const topicBtn = document.createElement('div');
                 topicBtn.className = `topic-btn ${isCompleted ? 'completed' : ''} ${isLocked ? 'locked' : ''}`;
+                topicBtn.setAttribute('data-topic-id', topic.id); /* course-nav.js finds a card by it */
 
                 /* A CARD, NOT A BUTTON. This element used to be a <button>, and
                    the "Lug'atni o'rganish" control inside it is also a <button>
@@ -2627,6 +2630,7 @@
 
             document.getElementById('lesson').scrollIntoView({ behavior: 'smooth' });
             renderTopicRoute(topic, b2Ex);
+            if (window.UzCourseNav) window.UzCourseNav.topicOpened(topic.id, topic.title);
         }
 
         /* The exercises render only when the learner picks that stage. */
@@ -2635,6 +2639,7 @@
             var topic = currentTopic;
             var stage = document.getElementById('b2StageHost');
             if (!stage) return;
+            if (window.UzCourseNav) window.UzCourseNav.exercisesOpened(topicId);
             stage.hidden = false;
             stage.innerHTML = b2Ex
                 ? '<div id="b2PracticeMount"></div><div class="quiz-results" id="quizResults"></div>'
@@ -3508,7 +3513,12 @@
     <!-- Global navigation: universal Orqaga + contextual return (navigation only) -->
     <script>
     window.UZN_NAV = {
+        course: "B2",
         back: "../my.cabinet/dashboard.html",
+        home: "../my.cabinet/dashboard.html",
+        bar: true,
+        grammarPage: "grammar-b1b2.html",
+        vocabPage: "b2-vocabulary.html",
         buttons: [
             { label: "Mavzular", icon: "📚", href: "#topics" },
             { label: "Shaxsiy kabinet", icon: "🏠", href: "../my.cabinet/dashboard.html" }
@@ -3549,6 +3559,8 @@
         </div>
     </div>
 
+    <!-- where the learner is in the course: ?topic=N, the pager, «Orqaga» -->
+    <script defer src="../course-nav.js"></script>
     <script defer src="../global-nav.js"></script>
 </body>
 

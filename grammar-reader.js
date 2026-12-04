@@ -350,8 +350,11 @@
         var o = opts || {};
         var host = o.host || global.document.getElementById('grammarRoot');
         if (!host) return Promise.resolve(null);
-        var route = readRoute(o.search != null ? o.search : global.location.search,
-                              o.allowCourses, o.maxTopic);
+        var search = o.search != null ? o.search : global.location.search;
+        var route = readRoute(search, o.allowCourses, o.maxTopic);
+        /* opened from an exercise's quick link: «Mashqlarga o‘tish» goes back
+           INTO that exercise (course-nav.js reopens it), not just to the stage */
+        var fromExercise = /[?&]from=exercises(?:&|$)/.test(String(search || ''));
 
         function go(where) {
             if (typeof o.onNavigate === 'function' && o.onNavigate(where, route) === true) return;
@@ -369,7 +372,7 @@
             }
             if (where === 'exercises') {
                 global.location.href = (o.coursePage || (course + '-course.html')) +
-                    '?topic=' + (route.topic || 1) + '&start=exercises';
+                    '?topic=' + (route.topic || 1) + '&start=exercises' + (fromExercise ? '&resume=1' : '');
             }
         }
 

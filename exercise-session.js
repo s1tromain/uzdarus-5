@@ -154,6 +154,12 @@
             'font-size:1.1rem;cursor:pointer;flex:none;font-family:inherit}',
             '.uz-close:hover{background:#e2e7f3}',
             '.uz-body{flex:1;overflow-y:auto;padding:20px;-webkit-overflow-scrolling:touch}',
+            '.uz-quick{display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-end;margin:0 0 12px}',
+            '.uz-quick-link{display:inline-flex;align-items:center;gap:6px;min-height:44px;padding:8px 14px;',
+            'box-sizing:border-box;border-radius:999px;background:#fff;border:1px solid #d9e0f2;color:#3F51B5;',
+            'font-weight:700;font-size:.9rem;text-decoration:none}',
+            '.uz-quick-link:hover{background:#eef1fb}',
+            '.uz-quick-link:focus-visible{outline:3px solid rgba(63,81,181,.35);outline-offset:2px}',
             '.uz-foot{flex:none;padding:14px 20px;background:#fff;border-top:1px solid #e3e8f5;',
             'display:flex;gap:12px;justify-content:flex-end;align-items:center;flex-wrap:wrap}',
             '.uz-btn{border:none;border-radius:10px;padding:13px 26px;font-size:1rem;font-weight:700;',
@@ -192,7 +198,13 @@
             '.uz-verdict li{margin:5px 0}',
             '.uz-verdict .uz-right{color:#1B5E20;font-weight:700}',
             '.uz-verdict .uz-your{color:#B71C1C;text-decoration:line-through}',
-            '.uz-score{font-weight:800;margin-right:auto;color:#3d4663}',
+            '.uz-foot-info{margin-right:auto;display:flex;flex-direction:column;gap:2px;min-width:0}',
+            '.uz-score{font-weight:800;color:#3d4663}',
+            '.uz-save{font-size:.8rem;font-weight:600;color:#6b7290;line-height:1.3}',
+            '.uz-save:empty{display:none}',
+            '.uz-save.is-saved::before{content:"\\2713\\00a0";color:#1F8A5B}',
+            '.uz-save.is-error{color:#C63B4E}',
+            '.uz-save.is-error::before{content:"\\26A0\\00a0"}',
             /* resume dialogue */
             '.uz-ask{position:fixed;inset:0;z-index:100000;background:rgba(16,20,40,.72);',
             'display:flex;align-items:center;justify-content:center;padding:20px}',
@@ -280,9 +292,41 @@
         if (this.finished) return;
         var d = this.cfg.draft;
         if (d && typeof d.save === 'function') {
-            try { d.save(this.serialize()); } catch (e) { /* persistence must never break practice */ }
+            var wrote;
+            try { wrote = d.save(this.serialize()); } catch (e) { wrote = false; /* never break practice */ }
+            /* AN HONEST STATUS. A host that reports its write (true / false)
+               gets "saved on this device" or "not saved"; a host that reports
+               nothing gets no status at all — the engine claims nothing it
+               cannot back, and never claims a server it did not talk to. */
+            if (wrote === true || wrote === false) this._setSaveState(wrote ? 'saved' : 'error');
         }
     };
+
+    /* The draft is written to THIS DEVICE (localStorage) — the label says so,
+       so "saved" can never be read as "saved to my account". */
+    var SAVE_TEXT = {
+        saved: 'Saqlandi (shu qurilmada)',
+        error: 'Saqlashda xatolik',
+        saving: 'Saqlanmoqda...'
+    };
+    var SAVE_TITLE = {
+        saved: 'Javoblaringiz shu qurilmada saqlandi. Sahifa yopilsa ham shu yerdan davom etasiz.',
+        error: 'Javoblar bu qurilmada saqlanmadi: brauzer xotirasi to‘lgan yoki maxfiy rejim yoqilgan.',
+        saving: 'Natija saqlanmoqda...'
+    };
+
+    Session.prototype._setSaveState = function (state) {
+        this._saveState = state;
+        var n = this.dom && this.dom.foot ? this.dom.foot.querySelector('.uz-save') : null;
+        if (n) paintSave(n, state);
+    };
+
+    function paintSave(n, state) {
+        n.className = 'uz-save' + (state ? ' is-' + state : '');
+        n.textContent = state ? SAVE_TEXT[state] : '';
+        if (state) n.setAttribute('title', SAVE_TITLE[state]);
+        else n.removeAttribute('title');
+    }
 
     /* ------------------------------------------------------------ rendering */
 
@@ -298,6 +342,7 @@
 
         var host = el('div', 'uz-step-host');
         host.innerHTML = this.cfg.renderGroup(g) || '';
+        this._quickLinks(body, host, g);
         body.appendChild(host);
 
         if (typeof this.cfg.bindGroup === 'function') this.cfg.bindGroup(host, g);
@@ -328,6 +373,38 @@
         var already = this.checked[g.id];
         if (already) this._showVerdict(already, g, host);
         else this._setFooter('check');
+    };
+
+    /* QUICK LINKS. The rule or the word a learner is stuck on is one tap
+       away, and one tap back: the answers are saved first and the course
+       page is told to reopen this exercise on return. Shown only where the
+       page provides them (course pages, through course-nav.js); exam pages
+       load no provider, so an exam never gets a way to the material. */
+    Session.prototype._quickLinks = function (body, host, g) {
+        var get = global.UzQuickLinks;
+        if (typeof get !== 'function' || this.cfg.quickLinks === false) return;
+        var links;
+        try { links = get(this.cfg.course, this.cfg.topicId) || []; } catch (e) { links = []; }
+        if (!links.length) return;
+        var self = this;
+        var row = el('div', 'uz-quick');
+        row.setAttribute('role', 'group');
+        row.setAttribute('aria-label', 'Mavzu materiallari');
+        links.forEach(function (l) {
+            if (!l || !l.href) return;
+            var a = el('a', 'uz-quick-link',
+                       '<span aria-hidden="true">' + esc(l.icon || '') + '</span>' + esc(l.label || ''));
+            a.href = l.href;
+            a.addEventListener('click', function () {
+                if (isGradable(g)) self._collect(host, g);
+                self._save();
+                if (global.UzCourseNav && typeof global.UzCourseNav.beforeLeave === 'function') {
+                    global.UzCourseNav.beforeLeave();
+                }
+            });
+            row.appendChild(a);
+        });
+        body.appendChild(row);
     };
 
     /** Push saved answers back into freshly rendered widgets. */
@@ -399,10 +476,21 @@
     Session.prototype._setFooter = function (mode) {
         var f = this.dom.foot;
         f.innerHTML = '';
+        /* PASSED STEPS, LABELLED. The header counts where the learner IS
+           ("Упражнение 7 из 8"); this counts what they have PASSED. Shown as a
+           bare "6 / 8" beside "7 из 8" it read like a bug. Same number, now
+           saying what it is. */
+        var info = el('span', 'uz-foot-info');
         var score = el('span', 'uz-score');
         var solved = this.solvedCount();
-        score.textContent = solved ? (solved + ' / ' + this.total()) : '';
-        f.appendChild(score);
+        score.textContent = solved ? ('Пройдено: ' + solved + ' / ' + this.total()) : '';
+        if (solved) score.setAttribute('title', 'Пройдено упражнений: ' + solved + ' из ' + this.total());
+        info.appendChild(score);
+        var save = el('span', 'uz-save');
+        save.setAttribute('aria-live', 'polite');
+        paintSave(save, this._saveState || '');
+        info.appendChild(save);
+        f.appendChild(info);
 
         var self = this;
         var cfg = this.cfg;
@@ -747,10 +835,40 @@
 
     Session.prototype.close = function () {
         this._save();
+        /* The card under the modal said where the learner was when the page
+           loaded. Closing after two more exercises left it saying the old
+           thing; it now reflects the session it opens. */
+        this._paintCard();
         if (!this.dom) return;
         this.dom.modal.hidden = true;
         document.body.style.overflow = '';
         if (typeof this.cfg.onClose === 'function') this.cfg.onClose(this);
+    };
+
+    /** The practice card's progress line — drawn by one function for mount and close. */
+    Session.prototype._paintCard = function () {
+        var card = this._card;
+        if (!card || this.finished) return;
+        var solved = this.solvedCount();
+        var totalSteps = this.total();
+        var resumable = this.hasProgress();
+        var bar = card.querySelector('.uz-practice-bar');
+        var fill = card.querySelector('.uz-practice-fill');
+        var btn = card.querySelector('.uz-practice-btn');
+        var meta = card.querySelector('.uz-practice-meta');
+        if (resumable && !bar && meta) {
+            bar = el('div', 'uz-practice-bar');
+            fill = el('div', 'uz-practice-fill');
+            bar.appendChild(fill);
+            card.insertBefore(bar, btn || meta);
+        }
+        if (fill) fill.style.width = Math.round((solved / totalSteps) * 100) + '%';
+        if (btn) btn.innerHTML = resumable ? '&#9654; Продолжить' : '&#9654; Открыть задания';
+        if (meta) {
+            meta.innerHTML = resumable
+                ? ('Пройдено ' + solved + ' из ' + totalSteps + ' &middot; вы на упражнении ' + (this.cursor + 1))
+                : (totalSteps + ' упражнений &middot; ' + itemCount(this.groups) + ' заданий');
+        }
     };
 
     /** Full teardown — used on topic switch so nothing survives into the next. */
@@ -885,6 +1003,7 @@
 
         cfg.mountEl.innerHTML = '';
         cfg.mountEl.appendChild(card);
+        session._card = card;
 
         card.querySelector('.uz-practice-btn').addEventListener('click', function () {
             if (session.hasProgress()) {

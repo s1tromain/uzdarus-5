@@ -26,6 +26,7 @@ import {
     getCoursePrerequisiteState
 } from '../firebase-client.js';
 import { getTariffDisplayName } from '../tariff-display.js';
+import { pickContinueTarget, renderContinueLearning, completedTopicIds } from './continue-learning.js';
 
 const COURSE_TOTAL_TOPICS = Object.freeze({
     A1: 12,
@@ -1114,6 +1115,28 @@ async function initDashboardPage() {
         profile,
         privilegedRole
     );
+
+    /* «O‘qishni davom ettirish»: where this learner left off, first thing
+       under the profile — offered only for a course the course cards would
+       open, by the cards' own rules. */
+    if (!isBlocked) {
+        let storage = null;
+        try { storage = window.localStorage; } catch { storage = null; }
+        const target = pickContinueTarget({
+            uid: user.uid,
+            storage,
+            totals: COURSE_TOTAL_TOPICS,
+            completed: (code) => completedTopicIds(profile?.courses?.[code]),
+            canOpen: (code) => Boolean(COURSE_CONFIG[code])
+                && !isCourseComingSoon(code, privilegedRole)
+                && canAccessPaid(profile, COURSE_TO_PACK[code]).allowed
+                && getCoursePrerequisiteState(profile, code)?.satisfied !== false
+        });
+        renderContinueLearning(document.getElementById('subscriptionCard'), target, target ? {
+            coursePage: COURSE_CONFIG[target.course].href,
+            progress: getCourseProgress(profile, target.course)
+        } : null);
+    }
 
     // My certificates — loaded from Firestore (cross-device, view-only).
     renderMyCertificates(user.uid);

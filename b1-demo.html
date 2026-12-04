@@ -4621,6 +4621,8 @@
         }
 
         function t1Match(userValue, expected) {
+            /* the platform rule, check marks included (shared-normalizer.js) */
+            if (window.UzNormalize && window.UzNormalize.matchAny) return window.UzNormalize.matchAny(userValue, expected);
             var nu = t1Norm(userValue);
             if (!nu) return false;
             if (Array.isArray(expected)) {

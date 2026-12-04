@@ -5726,6 +5726,7 @@
             courseData.topics.forEach(topic => {
                 const topicBtn = document.createElement('div');
                 topicBtn.className = 'topic-btn';
+                topicBtn.setAttribute('data-topic-id', topic.id); /* course-nav.js finds a card by it */
 
                 /* A CARD, NOT A BUTTON. This element used to be a <button>, and
                    the "Lug'atni o'rganish" control inside it is also a <button>
@@ -6002,11 +6003,13 @@
             quizSection.innerHTML = '';
             quizSection.removeAttribute('data-uz-owned');
             renderTopicRoute(topic);
+            if (window.UzCourseNav) window.UzCourseNav.topicOpened(topic.id, topic.title);
         }
 
         /* The exercises render only when the learner picks that stage. */
         function startTopicExercises(topicId) {
             if (topicId !== currentTopicId) return;
+            if (window.UzCourseNav) window.UzCourseNav.exercisesOpened(topicId);
             loadQuiz(topicId);
             var anchor = document.getElementById('quizSection');
             if (anchor && anchor.scrollIntoView) {
@@ -6373,6 +6376,8 @@
         }
 
         function t1Match(userValue, expected) {
+            /* the platform rule, check marks included (shared-normalizer.js) */
+            if (window.UzNormalize && window.UzNormalize.matchAny) return window.UzNormalize.matchAny(userValue, expected);
             var nu = t1Norm(userValue);
             if (!nu) return false;
             if (Array.isArray(expected)) {
@@ -8116,7 +8121,12 @@
     <!-- Global navigation: universal Orqaga + contextual return (navigation only) -->
     <script>
     window.UZN_NAV = {
+        course: "A2",
         back: "../my.cabinet/dashboard.html",
+        home: "../my.cabinet/dashboard.html",
+        bar: true,
+        grammarPage: "grammar-a1a2.html",
+        vocabPage: "a2-vocabulary.html",
         buttons: [
             { label: "Mavzular", icon: "📚", href: "#topics" },
             { label: "Shaxsiy kabinet", icon: "🏠", href: "../my.cabinet/dashboard.html" }
@@ -8156,6 +8166,8 @@
         </div>
     </div>
 
+    <!-- where the learner is in the course: ?topic=N, the pager, «Orqaga» -->
+    <script defer src="../course-nav.js"></script>
     <script defer src="../global-nav.js"></script>
     </body>
 
