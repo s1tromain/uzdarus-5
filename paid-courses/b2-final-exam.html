@@ -7,6 +7,8 @@
          it hides the document before anything paints, so a learner never
          sees a flash of the platform they are not supposed to be using. -->
     <script src="../maintenance-gate.js"></script>
+    <!-- Keeps the Russian material as written when the browser translates the page. -->
+    <script src="../translate-guard.js"></script>
     <meta name="mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -915,7 +917,7 @@
                       + '</div></div>';
 
                 if (section.passage && section.passage.length) {
-                    html += '<div class="exam-passage">';
+                    html += '<div class="exam-passage notranslate" translate="no">';
                     if (section.passageTitle) html += '<div class="exam-passage-title">📄 ' + escHtml(section.passageTitle) + '</div>';
                     section.passage.forEach(function (p) { html += '<p>' + escHtml(p) + '</p>'; });
                     html += '</div>';
@@ -926,7 +928,7 @@
                     var mode = item.mode || section.type;
                     var key = sIdx + '-' + qIdx;
                     globalQ++;
-                    html += '<div class="exam-q-row" data-exam-row="' + key + '">';
+                    html += '<div class="exam-q-row notranslate" translate="no" data-exam-row="' + key + '">';
                     html += '<div class="exam-q-text">' + globalQ + '. ' + renderQ(item.q) + '</div>';
                     if (mode === 'chip') {
                         html += '<div class="exam-q-options">';
@@ -1350,7 +1352,7 @@
                 group.items.forEach(function (r, i) {
                     var cls = r.isCorrect ? 'edi-ok' : 'edi-bad';
                     var icon = r.isCorrect ? '✓' : '✗';
-                    fbHtml += '<div class="exam-detail-item">';
+                    fbHtml += '<div class="exam-detail-item notranslate" translate="no">';
                     fbHtml += '<span class="edi-status ' + cls + '">' + icon + '</span> ';
                     fbHtml += '<strong>' + (i + 1) + '.</strong> ' + renderQ(r.question) + ' ';
                     fbHtml += 'Javob: <em>' + escHtml(r.userAnswer || '(kiritilmagan)') + '</em>';

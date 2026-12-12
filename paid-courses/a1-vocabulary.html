@@ -8,6 +8,8 @@
          it hides the document before anything paints, so a learner never
          sees a flash of the platform they are not supposed to be using. -->
     <script src="../maintenance-gate.js"></script>
+    <!-- Keeps the Russian material as written when the browser translates the page. -->
+    <script src="../translate-guard.js"></script>
     <meta name="mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -995,13 +997,13 @@
             <div class="progress-indicator" id="progressIndicator">1 / 35</div>
         </div>
         <div class="flashcard-container">
-            <div class="flashcard" id="flashcard" onclick="flipCard()">
+            <div class="flashcard notranslate" id="flashcard" translate="no" onclick="flipCard()">
                 <div class="flashcard-inner">
                     <div class="flashcard-front">
                         <div class="word-uzbek" id="wordUzbek">Assalomu alaykum</div>
                     </div>
                     <div class="flashcard-back">
-                        <div class="word-russian" id="wordRussian">Здравствуйте</div>
+                        <div class="word-russian" id="wordRussian" lang="ru">Здравствуйте</div>
                     </div>
                 </div>
             </div>

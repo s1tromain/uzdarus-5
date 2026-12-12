@@ -333,19 +333,33 @@ class Browser {
 /**
  * Launch, or refuse. The caller gets a working protocol connection or an
  * exception explaining exactly which step failed.
+ *
+ * `translate: { from: 'uz', to: 'ru' }` starts a Chrome that translates pages
+ * by itself, the way a learner's browser may be set up. The text of every page
+ * opened in it goes to Google Translate, so only an opt-in test asks for this;
+ * everywhere else the translator is switched off.
  */
-async function launch({ headless = true } = {}) {
+async function launch({ headless = true, translate = null } = {}) {
     const bin = findChrome();
     if (!bin) {
         throw new Error('no Chrome/Chromium binary found — real CDP cannot run. Set CHROME_PATH.');
     }
     const profile = fs.mkdtempSync(path.join(os.tmpdir(), 'uzdarus-cdp-'));
+    if (translate) {
+        fs.mkdirSync(path.join(profile, 'Default'), { recursive: true });
+        fs.writeFileSync(path.join(profile, 'Default', 'Preferences'), JSON.stringify({
+            translate: { enabled: true }, translate_allowlists: { [translate.from]: translate.to },
+            translate_recent_target: translate.to,
+            intl: { accept_languages: translate.to, selected_languages: translate.to }
+        }));
+    }
     const args = [
         '--remote-debugging-port=0', `--user-data-dir=${profile}`,
         '--no-first-run', '--no-default-browser-check', '--disable-gpu',
         '--disable-background-timer-throttling', '--disable-renderer-backgrounding',
         '--disable-backgrounding-occluded-windows', '--mute-audio',
-        '--disable-features=Translate,MediaRouter', '--window-size=1280,900', 'about:blank'
+        translate ? `--lang=${translate.to}` : '--disable-features=Translate,MediaRouter',
+        '--window-size=1280,900', 'about:blank'
     ];
     if (headless) args.unshift('--headless=new');
     /* detached: its own process group, so close() can kill the whole tree */

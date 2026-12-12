@@ -8,6 +8,8 @@
          it hides the document before anything paints, so a learner never
          sees a flash of the platform they are not supposed to be using. -->
     <script src="maintenance-gate.js"></script>
+    <!-- Keeps the Russian material as written when the browser translates the page. -->
+    <script src="translate-guard.js"></script>
     <meta name="mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -5713,8 +5715,9 @@
                        presses it, so progress/Firebase stay on one path */
                     completeTopic: function () {
                         var btn = document.getElementById('completeBtn');
+                        /* the class, not the caption: page translation rewrites captions */
                         if (btn && btn.style.display !== 'none' &&
-                            !/tugatilmadi/i.test(btn.textContent)) btn.click();
+                            !btn.classList.contains('failed')) btn.click();
                     },
                     showResults: function (html) {
                         var box = document.getElementById('a2QuizResults');

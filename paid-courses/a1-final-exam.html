@@ -7,6 +7,8 @@
          it hides the document before anything paints, so a learner never
          sees a flash of the platform they are not supposed to be using. -->
     <script src="../maintenance-gate.js"></script>
+    <!-- Keeps the Russian material as written when the browser translates the page. -->
+    <script src="../translate-guard.js"></script>
     <meta name="mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -1063,7 +1065,7 @@
                 exercise.items.forEach(function(item, qIdx) {
                     var mode = item.mode || exercise.type;
                     globalQ++;
-                    html += '<div class="exam-q-row" data-exam-row="' + exIdx + '-' + qIdx + '">';
+                    html += '<div class="exam-q-row notranslate" translate="no" data-exam-row="' + exIdx + '-' + qIdx + '">';
                     html += '<div class="exam-q-text">' + globalQ + '. ' + item.q + '</div>';
 
                     if (mode === 'chip') {
@@ -1258,7 +1260,7 @@
                 group.items.forEach(function(r, i) {
                     var cls = r.isCorrect ? 'edi-ok' : 'edi-bad';
                     var icon = r.isCorrect ? '\u2713' : '\u2717';
-                    fbHtml += '<div class="exam-detail-item">';
+                    fbHtml += '<div class="exam-detail-item notranslate" translate="no">';
                     fbHtml += '<span class="edi-status ' + cls + '">' + icon + '</span> ';
                     fbHtml += '<strong>' + (i + 1) + '.</strong> ' + r.question + ' ';
                     fbHtml += 'Javob: <em>' + (r.userAnswer || '(kiritilmagan)') + '</em>';

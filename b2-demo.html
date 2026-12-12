@@ -11,6 +11,8 @@
          it hides the document before anything paints, so a learner never
          sees a flash of the platform they are not supposed to be using. -->
     <script src="maintenance-gate.js"></script>
+    <!-- Keeps the Russian material as written when the browser translates the page. -->
+    <script src="translate-guard.js"></script>
     <meta name="mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -466,7 +468,9 @@
         .b2-meta span {
             overflow-wrap: anywhere;
             word-break: break-word;
-            hyphens: auto;
+            /* manual: the Russian titles carry lang="ru" (translate-guard.js), and
+               "auto" would start hyphenating them and change the cards */
+            hyphens: manual;
         }
         .topic-title { line-height: 1.35; }
         .topics-grid { align-items: stretch; }

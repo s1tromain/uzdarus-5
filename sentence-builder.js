@@ -260,9 +260,10 @@
     function renderItem(key, item, group) {
         injectStyles();
         var cards = shuffled(bank(item, group)).map(function (t) {
-            return '<button type="button" class="uzb-tok" draggable="true">' + esc(t) + '</button>';
+            return '<button type="button" class="uzb-tok" draggable="true" data-word="' + attr(t) + '">' +
+                   esc(t) + '</button>';
         }).join('');
-        return '<div class="uzb" data-uzb="' + attr(key) + '">' +
+        return '<div class="uzb" data-uzb="' + attr(key) + '" translate="no">' +
                '<div class="uzb-label">' + TEXT.label + '</div>' +
                '<div class="uzb-out"><span class="uzb-ph">' + TEXT.placeholder + '</span></div>' +
                '<div class="uzb-bank">' + cards + '</div>' +
@@ -322,6 +323,13 @@
 
     /* ------------------------------------------------------------ accessors */
 
+    /* THE ANSWER IS THE WORD THE CARD STANDS FOR, NOT WHAT IS DRAWN ON IT.
+       A browser translating the page rewrites the drawn text, and a sentence
+       read back from it is graded wrong however well it was built. */
+    var wordOf = function (tok) {
+        var w = tok.getAttribute('data-word');
+        return w == null ? tok.textContent : w;
+    };
     var wrapOf = function (root, key) { return root.querySelector('[data-uzb="' + key + '"]'); };
     var placed = function (wrap) { return wrap.querySelectorAll('.uzb-out .uzb-tok'); };
 
@@ -335,12 +343,11 @@
     function read(root, key) {
         var wrap = wrapOf(root, key);
         if (!wrap) return '';
-        return Array.prototype.map.call(placed(wrap), function (t) { return t.textContent; })
-            .join(' ').trim();
+        return Array.prototype.map.call(placed(wrap), wordOf).join(' ').trim();
     }
 
     /**
-     * Restore a saved answer. Matching is on card TEXT, longest first, so a
+     * Restore a saved answer. Matching is on the card's WORD, longest first, so a
      * reshuffled bank still restores in the right order and "потому что" is
      * never mistaken for "что".
      */
@@ -355,10 +362,10 @@
         var rest = norm(value), guard = 0;
         while (rest && guard++ < C.RESTORE_GUARD) {
             var chips = Array.prototype.slice.call(bnk.querySelectorAll('.uzb-tok'))
-                .sort(function (a, b) { return norm(b.textContent).length - norm(a.textContent).length; });
+                .sort(function (a, b) { return norm(wordOf(b)).length - norm(wordOf(a)).length; });
             var hit = null;
             for (var i = 0; i < chips.length; i++) {
-                var t = norm(chips[i].textContent);
+                var t = norm(wordOf(chips[i]));
                 if (!t) continue;
                 if (rest === t || rest.indexOf(t + ' ') === 0) {
                     hit = chips[i];
@@ -445,7 +452,7 @@
 
         var out = wrap.querySelector('.uzb-out');
         var cards = Array.prototype.slice.call(placed(wrap));
-        var words = cards.map(function (t) { return t.textContent; });
+        var words = cards.map(wordOf);
         var reduce = reducedMotion();
 
         if (isCorrect) {

@@ -305,12 +305,10 @@
                     .then(function (pb) {
                         if (!pb) return true;
                         pb.click();
+                        /* by its action, not its wording: a browser that
+                           translates the page rewrites the wording */
                         return waitFor(function () {
-                            var btns = doc.querySelectorAll('.uz-ask .uz-btn');
-                            for (var i = 0; i < btns.length; i++) {
-                                if (/Davom/.test(btns[i].textContent || '')) return btns[i];
-                            }
-                            return null;
+                            return doc.querySelector('.uz-ask [data-uz-act="continue"]');
                         }, 1500).then(function (cont) { if (cont) cont.click(); setUrl(); return true; });
                     });
             });

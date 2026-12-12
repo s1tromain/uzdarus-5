@@ -96,6 +96,21 @@
     }
     function escAttr(s) { return escHtml(s).replace(/'/g, '&#39;'); }
 
+    /* AN EXERCISE IS NEVER TRANSLATED.
+       A browser translating the Uzbek page into Russian rewrites the Russian
+       words as well — «покупала» came out as "pokupala", «искал» as «Пирс» —
+       so a question, its options and the sentence being filled in are marked
+       off-limits. The whole card, its Uzbek half too: translated, a sentence
+       to translate or a cue would hand over the answer.
+       translate="no" is the mark Yandex Browser obeys; the class is Google's. */
+    var KEEP_CLASS = ' notranslate', KEEP_ATTR = ' translate="no"';
+
+    /** lang="ru" for text that is Russian through and through. */
+    function langAttr(text) {
+        var s = String(text == null ? '' : text).replace(/<[^>]*>|&[a-z]+;/gi, ' ');
+        return /[\u0400-\u04FF]/.test(s) && !/[A-Za-z]/.test(s) ? ' lang="ru"' : '';
+    }
+
     /* -------------------------------------------------------------- styles */
 
     /**
@@ -640,7 +655,8 @@
            trusted HTML because it is authored content from the lesson data, the
            same trust the grammar and content fields already carry. */
         if (g.passage) {
-            html += '<div class="b2h-passage">' + g.passage + '</div>';
+            html += '<div class="b2h-passage' + KEEP_CLASS + '"' + KEEP_ATTR + langAttr(g.passage) + '>' +
+                    g.passage + '</div>';
         }
 
         if (g.audioSrc) {
@@ -666,7 +682,7 @@
                     var lbl = style === 'test'
                         ? '<span class="b2h-key">' + String.fromCharCode(65 + oi) + '</span>' : '';
                     return '<button type="button" class="b2h-opt" data-value="' + escAttr(o) + '">' +
-                           lbl + '<span>' + escHtml(o) + '</span></button>';
+                           lbl + '<span' + langAttr(o) + '>' + escHtml(o) + '</span></button>';
                 }).join('');
                 /* A CUE BELONGS WITH THE SENTENCE, AND BEFORE THE CHOICE.
                    `hint` was drawn for input and builder items but not for
@@ -699,9 +715,9 @@
                 }
                 if (item.hint) cell += '<div class="b2h-hint">' + escHtml(item.hint) + '</div>';
             }
-            html += '<div class="b2h-item" data-b2h-item="' + escAttr(key) + '">' +
+            html += '<div class="b2h-item' + KEEP_CLASS + '"' + KEEP_ATTR + ' data-b2h-item="' + escAttr(key) + '">' +
                     '<div class="b2h-q"><span class="b2h-num">' + (i + 1) + '</span>' +
-                    '<span class="b2h-text">' + renderPrompt(item.q, key, slotted) + '</span></div>' +
+                    '<span class="b2h-text"' + langAttr(item.q) + '>' + renderPrompt(item.q, key, slotted) + '</span></div>' +
                     cell + '</div>';
         });
         return html + '</div>';

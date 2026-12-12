@@ -666,11 +666,13 @@
         this._setFooter(passed ? 'next' : (revealed ? 'revealed' : 'blocked'));
     };
 
-    /** Mistakes, correct answers and explanations. Shown only when allowed. */
+    /** Mistakes, correct answers and explanations. Shown only when allowed.
+     *  Off-limits to the browser's page translation, like the questions: a
+     *  rewritten word here would teach the learner the wrong answer. */
     Session.prototype._answersHtml = function (result) {
         var wrong = (result && result.wrong) || [];
         if (!wrong.length) return '';
-        return '<ul class="uz-answers">' + wrong.map(function (w) {
+        return '<ul class="uz-answers" translate="no">' + wrong.map(function (w) {
             var expected = Array.isArray(w.item.answer) ? w.item.answer[0] : w.item.answer;
             var given = (w.given == null || String(w.given).trim() === '')
                 ? '<i>нет ответа</i>' : '<span class="uz-your">' + esc(w.given) + '</span>';
@@ -946,6 +948,8 @@
         var cont = el('button', 'uz-btn uz-btn-primary', 'Davom ettirish');
         var again = el('button', 'uz-btn uz-btn-ghost', 'Qaytadan boshlash');
         cont.type = again.type = 'button';
+        cont.setAttribute('data-uz-act', 'continue');
+        again.setAttribute('data-uz-act', 'restart');
         acts.appendChild(cont); acts.appendChild(again);
         card.appendChild(acts); ask.appendChild(card);
         document.body.appendChild(ask);

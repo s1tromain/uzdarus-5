@@ -11,6 +11,8 @@
          it hides the document before anything paints, so a learner never
          sees a flash of the platform they are not supposed to be using. -->
     <script src="maintenance-gate.js"></script>
+    <!-- Keeps the Russian material as written when the browser translates the page. -->
+    <script src="translate-guard.js"></script>
     <meta name="mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -4821,6 +4823,14 @@
                 </div>`;
         }
 
+        /* lang="ru" for text that is Russian through and through. */
+        function t1Lang(s) {
+            return /[\u0400-\u04FF]/.test(s) && !/[A-Za-z]/.test(s) ? ' lang="ru"' : "";
+        }
+
+        /* An exercise is never translated: a browser turning the Uzbek page into
+           Russian rewrites the Russian words too («искал» became «Пирс»). Yandex
+           Browser obeys translate="no" only; the class is Google's older mark. */
         function renderT1Group(g) {
             var items = g.items || [];
             var body = "";
@@ -4835,7 +4845,7 @@
                             ? '<span class="t1-opt-key">' + String.fromCharCode(65 + oi) + "</span>" : "";
                         var ico = stl === "tf"
                             ? '<i class="fas ' + (oi === 0 ? "fa-circle-check" : "fa-circle-xmark") + '"></i> ' : "";
-                        opts += '<button type="button" class="t1-opt" data-value="' + t1EscAttr(o) + '">'
+                        opts += '<button type="button" class="t1-opt"' + t1Lang(o) + ' data-value="' + t1EscAttr(o) + '">'
                               + lbl + ico + t1EscHtml(o) + "</button>";
                     });
                     cell = '<div class="t1-opts t1-opts-' + stl + '" data-t1-row="' + key + '">' + opts + "</div>";
@@ -4844,9 +4854,9 @@
                          + 'placeholder="' + t1EscAttr(item.placeholder || "Javobingizni yozing...") + '" '
                          + 'autocomplete="off" spellcheck="false">';
                 }
-                body += '<div class="t1-item">'
+                body += '<div class="t1-item notranslate" translate="no">'
                       +   '<div class="t1-q"><span class="t1-num">' + (i + 1) + "</span>"
-                      +     '<span class="t1-q-text">' + t1RenderQ(item.q) + "</span></div>"
+                      +     '<span class="t1-q-text"' + t1Lang(item.q) + '>' + t1RenderQ(item.q) + "</span></div>"
                       +   cell
                       + "</div>";
             });
