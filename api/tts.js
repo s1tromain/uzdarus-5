@@ -1,9 +1,12 @@
 import { handleCors, sendJson, readBody } from './_lib/request.js';
 import { rateLimit } from './_lib/rate-limit.js';
-import { usageLimit } from './_lib/usage-limit.js';
 
-const limiter = rateLimit({ max: 30, windowSec: 60, prefix: 'tts' });
-const dailyLimit = usageLimit('tts');
+/* Spam guard, per IP. There is no daily quota: learners may repeat words as
+   often as they like. 120 because every card a learner turns to asks for its
+   audio and a class shares one IP; MAX_TEXT keeps the amount of text one IP can
+   order per minute where it was (120 x 250 = 30 x 1000). The longest card is 45. */
+const MAX_TEXT = 250;
+const limiter = rateLimit({ max: 120, windowSec: 60, prefix: 'tts' });
 
 /* ------------------------------------------------------------------ */
 /*  In-memory cache: text → { buffer, timestamp }                     */
@@ -71,12 +74,9 @@ export default async function handler(req, res) {
         return sendJson(res, 400, { error: 'Missing "text" field' });
     }
 
-    if (text.length > 1000) {
-        return sendJson(res, 400, { error: 'Text too long (max 1000 chars)' });
+    if (text.length > MAX_TEXT) {
+        return sendJson(res, 400, { error: `Text too long (max ${MAX_TEXT} chars)` });
     }
-
-    /* ---- daily usage limit (user-based or IP fallback) ---- */
-    if (await dailyLimit(req, res)) return;
 
     /* ---- cache hit (keyed by text + voice) ---- */
     const cacheKey = `${voice}:${text}`;
@@ -118,7 +118,12 @@ export default async function handler(req, res) {
         if (!azureRes.ok) {
             const detail = await azureRes.text().catch(() => '');
             console.error(`TTS Azure error ${azureRes.status}: ${detail}`);
-            return sendJson(res, 502, { error: 'TTS synthesis failed' });
+            /* 503 = Azure's own rate/quota limit, kept apart from our guard (429) */
+            const limited = azureRes.status === 429 || /quota/i.test(detail);
+            return sendJson(res, limited ? 503 : 502, {
+                error: limited ? 'Azure limit reached' : 'TTS synthesis failed',
+                providerStatus: azureRes.status,
+            });
         }
 
         const arrayBuf = await azureRes.arrayBuffer();

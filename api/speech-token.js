@@ -1,9 +1,7 @@
 import { handleCors, sendJson } from './_lib/request.js';
 import { rateLimit } from './_lib/rate-limit.js';
-import { usageLimit } from './_lib/usage-limit.js';
 
 const limiter = rateLimit({ max: 10, windowSec: 60, prefix: 'speech-token' });
-const dailyLimit = usageLimit('pronunciation');
 
 /**
  * GET /api/speech-token
@@ -11,9 +9,8 @@ const dailyLimit = usageLimit('pronunciation');
  * Returns a short-lived (10 min) Azure Speech token so the browser
  * can use the Speech SDK without exposing the subscription key.
  *
- * Rate limits:
- *   - IP: 10 req/min (burst)
- *   - User: demo 5/day, paid 50/day, staff unlimited
+ * Spam guard: 10 req/min per IP. There is no daily quota: learners may practise
+ * as much as they like (the client reuses one token for 8 minutes).
  *
  * Env vars: AZURE_SPEECH_KEY, AZURE_REGION
  */
@@ -25,9 +22,6 @@ export default async function handler(req, res) {
     if (req.method !== 'GET') {
         return sendJson(res, 405, { error: 'Method not allowed' });
     }
-
-    /* daily usage limit (user-based or IP fallback) */
-    if (await dailyLimit(req, res)) return;
 
     const speechKey = process.env.AZURE_SPEECH_KEY;
     const region    = process.env.AZURE_REGION;
@@ -52,7 +46,12 @@ export default async function handler(req, res) {
         if (!tokenRes.ok) {
             const detail = await tokenRes.text().catch(() => '');
             console.error(`speech-token Azure error ${tokenRes.status}: ${detail}`);
-            return sendJson(res, 502, { error: 'Failed to obtain speech token' });
+            /* 503 = Azure's own rate/quota limit, kept apart from our guard (429) */
+            const limited = tokenRes.status === 429 || /quota/i.test(detail);
+            return sendJson(res, limited ? 503 : 502, {
+                error: limited ? 'Azure limit reached' : 'Failed to obtain speech token',
+                providerStatus: tokenRes.status,
+            });
         }
 
         const token = await tokenRes.text();

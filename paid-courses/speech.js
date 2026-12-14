@@ -33,9 +33,9 @@ console.log("\uD83D\uDE80 SPEECH.JS LOADED");
    The paid platform uses the MODULAR Firebase SDK (firebase-client.js), which
    publishes a small, stable bridge on window.uzAuthBridge for classic scripts
    like this one. speech.js MUST use that same session so a paid user's
-   TTS/pronunciation requests are authenticated — otherwise the server treats
-   them as anonymous, applies the demo/IP quota and returns a 403 that surfaces
-   the "Ovoz funksiyasi to'liq versiyada mavjud" message inside a paid course.
+   TTS/pronunciation requests are authenticated. (The server used to put
+   anonymous callers on a demo/IP daily quota and answer 403 inside a paid
+   course; that quota no longer exists.)
 
    speech.js used to read a COMPAT global `firebase.auth()` that is never loaded
    on the paid platform, so the token was NEVER attached and EVERY premium user
@@ -954,8 +954,8 @@ function playAudio(event) {
     return _playTTS(word.ru, word.topicId)
         .catch(err => {
             console.error('TTS error:', err);
-            if (err.limitExceeded) {
-                _showPaywall(err.tier);
+            if (err.speechBusy) {
+                _showSpeechBusy(err);
             } else if (_isBenignPlaybackError(err)) {
                 /* Not a failure the learner caused or can act on: the playback
                    was superseded (they changed card / pressed again) or the
@@ -1043,13 +1043,7 @@ async function _fetchTTSUrl(text, topicId) {
         body: JSON.stringify({ text, voice: _getVoice() }),
     });
 
-    if (res.status === 403) {
-        const body = await res.json().catch(() => ({}));
-        const e = new Error(body.message || 'Kunlik limit tugadi');
-        e.limitExceeded = true;
-        e.tier = body.tier || 'demo';
-        throw e;
-    }
+    if (res.status === 429 || res.status === 503) throw await _speechBusyError(res);
     if (!res.ok) throw new Error('TTS request failed: ' + res.status);
 
     const blob = await res.blob();
@@ -1179,13 +1173,7 @@ async function _getSpeechToken() {
         ne.connectionFailed = true;
         throw ne;
     }
-    if (res.status === 403) {
-        const body = await res.json().catch(() => ({}));
-        const e = new Error(body.message || 'Kunlik limit tugadi');
-        e.limitExceeded = true;
-        e.tier = body.tier || 'demo';
-        throw e;
-    }
+    if (res.status === 429 || res.status === 503) throw await _speechBusyError(res);
     if (!res.ok) {
         console.error('[PRON][TOKEN] HTTP', res.status, res.statusText);
         var he = new Error("Speech server bilan aloqa yo‘q");
@@ -1454,9 +1442,8 @@ function checkPronunciation(event) {
                 return;
             }
 
-            if (err.limitExceeded) {
-                showStatus('');
-                _showPaywall(err.tier);
+            if (err.speechBusy) {
+                _showSpeechBusy(err);
                 return;
             }
 
@@ -3027,6 +3014,12 @@ async function _runPronunciationAssessment(referenceText) {
                     ce.message = e.errorDetails || 'Xatolik yuz berdi. Qayta urinib ko\'ring.';
                     ce.connectionFailed = false;
                 }
+                /* Azure's own limit ("Quota exceeded … 1007", "… 4429") is not
+                   a lost connection: name it instead of hiding it. */
+                if (/quota|throttl|too many|4429/i.test(e.errorDetails || '')) {
+                    ce.message = _AZURE_BUSY;
+                    ce.speechBusy = true;
+                }
                 rejectOnce(ce);
                 return;
             }
@@ -4427,24 +4420,22 @@ function _ensurePaywallStyles() {
     document.head.appendChild(s);
 }
 
-function _showPaywall(tier) {
-    /* ISSUE #1 — NO PAYWALL IN VOCABULARY.
-       The Premium purchase popup ("Premium olish / 99 000 so'm/oy") must
-       NEVER appear while using vocabulary. speech.js is loaded only on the
-       *-vocabulary.html pages, so the upsell card is no longer rendered here.
-       Real access is still enforced server-side (the TTS / speech endpoints
-       return 403 once a daily quota is reached) and by paid-platform.js —
-       this function only reacts to that 403 with a neutral, non-purchase
-       toast.
-         - tier 'paid' (active subscriber who exhausted a daily quota):
-           a neutral "come back tomorrow" note.
-         - demo / anonymous: a neutral note with NO price, NO buy button and
-           NO redirect to checkout. */
-    if (tier === 'paid') {
-        showStatus('📅 Bugungi limit tugadi.\nErtaga davom ettiring.');
-    } else {
-        showStatus('🔊 Ovoz funksiyasi to‘liq versiyada mavjud.');
-    }
+/* The speech endpoints refuse for two reasons only, and neither is a daily
+   quota (there is none): 429 is our per-minute spam guard, 503 is a limit on
+   Azure's side. The learner is told which, so one is never taken for the other. */
+const _AZURE_BUSY = '⚠️ Ovoz xizmati (Azure) hozir band.\nBirozdan keyin qayta urinib ko‘ring.';
+
+async function _speechBusyError(res) {
+    const body = await res.json().catch(() => ({}));
+    const e = new Error(res.status === 429
+        ? '⏳ So‘rovlar juda ko‘p.\n' + (body.retryAfter || 60) + ' soniyadan keyin qayta urinib ko‘ring.'
+        : _AZURE_BUSY);
+    e.speechBusy = true;
+    return e;
+}
+
+function _showSpeechBusy(err) {
+    showStatus(err.message);
     setTimeout(function () { showStatus(''); }, 4000);
 }
 
@@ -4915,7 +4906,7 @@ function _wwListen(btn) {
     _playTTS(word, null)
         .catch(function (err) {
             console.error('TTS error:', err);
-            if (err.limitExceeded) _showPaywall(err.tier);
+            if (err.speechBusy) _showSpeechBusy(err);
         })
         .finally(function () { btn.disabled = false; });
 }
@@ -4967,8 +4958,8 @@ function _wwSpeak(btn) {
 
             showStatus('');
             console.error('Pronunciation error:', err);
-            if (err.limitExceeded) {
-                _showPaywall(err.tier);
+            if (err.speechBusy) {
+                _showSpeechBusy(err);
             } else if (err.sdkLoadFailed) {
                 showStatus("⚠️ Mikrofon tizimi yuklanmadi.\nInternetni tekshirib, qayta urinib ko‘ring.");
                 setTimeout(function () { showStatus(''); }, 4000);
