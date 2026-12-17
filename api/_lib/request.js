@@ -67,7 +67,40 @@ export async function readBody(req) {
     return {};
 }
 
+/* ------------------------------------------------------------------ *
+ * IN-PROCESS CALLERS (ALFRED, the Telegram administrator)
+ * ------------------------------------------------------------------
+ * ALFRED runs the admin handlers inside its own function, after it has
+ * checked the webhook secret and the Telegram user id. It has no Firebase
+ * ID token to present, so it binds a session to the request object it has
+ * just built. The key is the object itself: nothing that arrives over HTTP
+ * (a header, a query, a body) can put an entry in this map, and the map is
+ * not readable from outside. Everything after the session — capability,
+ * hierarchy, parameter checks, audit — runs exactly as for a person.
+ * ------------------------------------------------------------------ */
+const serviceSessions = new WeakMap();
+
+export function bindServiceSession(req, { uid, role }) {
+    const serviceRole = normalizeRole(role);
+    serviceSessions.set(req, Object.freeze({
+        uid: String(uid),
+        decoded: null,
+        role: serviceRole,
+        claimsRole: null,
+        profileRole: serviceRole,
+        roleClaimStale: false,
+        blocked: false,
+        profile: Object.freeze({ role: serviceRole }),
+        profileRef: null
+    }));
+}
+
 export async function requireSession(req) {
+    const serviceSession = serviceSessions.get(req);
+    if (serviceSession) {
+        return serviceSession;
+    }
+
     const authHeader = req.headers.authorization || req.headers.Authorization || '';
 
     if (!authHeader.toLowerCase().startsWith('bearer ')) {

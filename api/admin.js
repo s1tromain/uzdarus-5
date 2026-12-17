@@ -9,6 +9,7 @@ import { handleCors, sendJson } from './_lib/request.js';
 
 const ACTIONS = {
     'adjust-subscription-days': () => import('./_admin/adjust-subscription-days.js'),
+    'block-user':               () => import('./_admin/block-user.js'),
     'clear-devices':            () => import('./_admin/clear-devices.js'),
     'create-user':              () => import('./_admin/create-user.js'),
     'delete-user':              () => import('./_admin/delete-user.js'),

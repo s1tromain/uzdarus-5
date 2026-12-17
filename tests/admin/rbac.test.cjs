@@ -223,6 +223,7 @@ console.log('\n[R8] Endpoint guards — read from the real source files');
         'freeze-account.js':         'SUBSCRIPTION_WRITE',
         'unfreeze-account.js':       'SUBSCRIPTION_WRITE',
         'reset-password.js':         'USERS_PASSWORD',
+        'block-user.js':             'USERS_BLOCK',
         'unblock-user.js':           'USERS_BLOCK',
         'clear-devices.js':          'USERS_DEVICES',
         'list-user-certificates.js': 'CERTIFICATES_READ',
